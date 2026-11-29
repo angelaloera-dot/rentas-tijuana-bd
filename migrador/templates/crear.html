@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block contenido %}
+<header class="encabezado">
+    <h1>Crear una base de datos desde un archivo .sql</h1>
+    <p>Sube un respaldo hecho con <code>mysqldump</code> o un script con <code>CREATE TABLE</code>. El archivo se
+        ejecuta con el cliente de MySQL, así que respeta <code>DELIMITER</code>, triggers y procedimientos.
+        Si el archivo no dice qué base de datos crea, escribe un nombre. Una base de datos que ya existe no se sobrescribe.</p>
+</header>
+
+{% if mensaje %}
+<div class="aviso {{ 'aviso-ok' if correcto else 'aviso-error' }}">
+    <pre>{{ mensaje }}</pre>
+    {% if correcto %}<a href="{{ url_for('servidor') }}">Verla en el servidor</a>{% endif %}
+</div>
+{% endif %}
+
+<form class="formato" method="post" enctype="multipart/form-data" data-espera="Ejecutando el archivo en MySQL...">
+    <div class="casillas casillas-dos">
+        <label class="casilla">
+            <span class="etiqueta"><b>1</b> Archivo .sql</span>
+            <input type="file" name="archivo" accept=".sql" required>
+        </label>
+        <label class="casilla">
+            <span class="etiqueta"><b>2</b> Nombre de la base de datos (opcional)</span>
+            <input name="nombre" placeholder="Solo si el archivo no lo dice" pattern="\w+"
+                   title="Solo letras, números y guion bajo">
+        </label>
+    </div>
+    <button type="submit" class="boton" {{ 'disabled' if not mysql_ok }}>Crear base de datos</button>
+</form>
+
+<section class="bloque nota">
+    <h2>Qué tipo de archivo sirve</h2>
+    <table class="tabla">
+        <thead><tr><th>Archivo</th><th>Resultado</th></tr></thead>
+        <tbody>
+        <tr><td>Dump de <code>mysqldump</code> con <code>CREATE DATABASE</code></td><td>Se crea con el nombre que trae el archivo, con estructura y datos</td></tr>
+        <tr><td>Script con <code>USE nombre;</code> al inicio</td><td>Se crea la base de datos con ese nombre y se ejecuta el script dentro</td></tr>
+        <tr><td>Script solo con <code>CREATE TABLE</code></td><td>Se usa el nombre que escribas; queda la estructura sin datos y se migra como colecciones vacías con sus índices</td></tr>
+        </tbody>
+    </table>
+</section>
+{% endblock %}

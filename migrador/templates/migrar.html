@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block contenido %}
+<header class="encabezado">
+    <h1>Migrar a MongoDB</h1>
+    <p>Cada tabla se vuelve una colección y cada registro un documento. Las columnas en NULL no se guardan.
+        En modo <b>referencias</b> las llaves foráneas quedan como números; en modo <b>embebido</b> el documento
+        también lleva dentro el registro relacionado.</p>
+</header>
+
+{% if mensaje %}<div class="aviso aviso-error">{{ mensaje }}</div>{% endif %}
+
+{% if resumen %}
+<section class="pedimento">
+    <div class="pedimento-cabeza">
+        <p class="cifra numero">{{ '{:,}'.format(resumen.documentos) }}</p>
+        <p>documentos en <b>{{ resumen.tablas|length }} colecciones</b><br>
+            {{ resumen.base }} (MySQL) → {{ resumen.destino }} (MongoDB), modo {{ resumen.modo }},
+            {{ resumen.segundos }} s</p>
+        <a class="boton boton-claro" href="{{ url_for('validar') }}">Validar esta migración</a>
+    </div>
+    <div class="resultado">
+        <table class="tabla">
+            <thead><tr><th>Colección</th><th class="der">Registros MySQL</th><th class="der">Documentos</th><th class="der">Segundos</th></tr></thead>
+            <tbody>
+            {% for fila in resumen.tablas %}
+            <tr>
+                <td>{{ fila.tabla }}</td>
+                <td class="der numero">{{ '{:,}'.format(fila.registros_mysql) }}</td>
+                <td class="der numero">{{ '{:,}'.format(fila.documentos_mongo) }}</td>
+                <td class="der numero">{{ fila.segundos }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if ejemplo %}
+        <div>
+            <h2>Documento de ejemplo de {{ ejemplo.coleccion }}</h2>
+            <pre class="documento">{{ ejemplo.texto }}</pre>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
+{% if elegida %}
+<form class="formato" method="post" data-espera="Migrando, espera un momento...">
+    <input type="hidden" name="accion" value="migrar">
+    <div class="casillas">
+        <label class="casilla">
+            <span class="etiqueta"><b>1</b> Base de datos de origen (MySQL)</span>
+            <select name="base" id="base">
+                {% for base in bases %}
+                <option value="{{ base }}" {{ 'selected' if base == elegida }}>{{ base }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <fieldset class="casilla">
+            <legend class="etiqueta"><b>2</b> Modo</legend>
+            <label class="opcion"><input type="radio" name="modo" value="referencias" {{ 'checked' if modo == 'referencias' }}> referencias</label>
+            <label class="opcion"><input type="radio" name="modo" value="embebido" {{ 'checked' if modo == 'embebido' }}> embebido</label>
+        </fieldset>
+        <label class="casilla">
+            <span class="etiqueta"><b>3</b> Base de datos destino (MongoDB)</span>
+            <input name="destino" id="destino" placeholder="{{ elegida }}">
+        </label>
+        <fieldset class="casilla ancha">
+            <legend class="etiqueta"><b>4</b> Tablas a migrar ({{ tablas|length }})
+                <label class="opcion todas"><input type="checkbox" id="todas" checked> marcar todas</label>
+            </legend>
+            <div class="rejilla-tablas">
+                {% for tabla in tablas %}
+                <label class="opcion"><input type="checkbox" name="tablas" value="{{ tabla }}" checked> {{ tabla }}</label>
+                {% endfor %}
+            </div>
+        </fieldset>
+    </div>
+    <button type="submit" class="boton" {{ 'disabled' if not mongo_ok or not tablas }}>Migrar a MongoDB</button>
+    <span class="ayuda">Si el destino queda vacío se usa el nombre de origen, con _embebido al final en modo embebido.</span>
+</form>
+{% elif mysql_ok %}
+<p class="vacio">No hay bases de datos para migrar. <a href="{{ url_for('crear') }}">Crea una desde un archivo .sql</a>.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    var base = document.getElementById('base');
+    if (base) {
+        // Al cambiar la base de datos se recarga la pagina para mostrar sus tablas
+        base.addEventListener('change', function () {
+            window.location = '?base=' + encodeURIComponent(base.value);
+        });
+
+        // El nombre destino que se propone cambia con el modo
+        document.querySelectorAll('input[name=modo]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                var sufijo = radio.value === 'embebido' ? '_embebido' : '';
+                document.getElementById('destino').placeholder = base.value + sufijo;
+            });
+        });
+
+        document.getElementById('todas').addEventListener('change', function () {
+            var marcar = this.checked;
+            document.querySelectorAll('input[name=tablas]').forEach(function (casilla) {
+                casilla.checked = marcar;
+            });
+        });
+    }
+</script>
+{% endblock %}

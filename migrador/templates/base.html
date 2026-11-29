@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Garita de datos · Migrador MySQL a MongoDB</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Public+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+<aside class="riel">
+    <a class="marca" href="{{ url_for('servidor') }}">
+        <span class="marca-nombre">Garita<br>de datos</span>
+        <span class="marca-ruta">MySQL <span aria-hidden="true">→</span> MongoDB</span>
+    </a>
+
+    <nav class="navegacion">
+        <a href="{{ url_for('servidor') }}" class="{{ 'activa' if seccion == 'servidor' }}"><b>1</b> Servidor</a>
+        <a href="{{ url_for('crear') }}" class="{{ 'activa' if seccion == 'crear' }}"><b>2</b> Crear desde SQL</a>
+        <a href="{{ url_for('migrar') }}" class="{{ 'activa' if seccion == 'migrar' }}"><b>3</b> Migrar</a>
+        <a href="{{ url_for('validar') }}" class="{{ 'activa' if seccion == 'validar' }}"><b>4</b> Validar</a>
+    </nav>
+
+    <div class="conexiones">
+        <p class="luz {{ 'encendida' if mysql_ok else 'apagada' }}">
+            <span class="foco"></span>
+            <span>MySQL<small>{{ datos.host }}:{{ datos.puerto }}</small></span>
+        </p>
+        <p class="luz {{ 'encendida' if mongo_ok else 'apagada' }}">
+            <span class="foco"></span>
+            <span>MongoDB<small>{{ datos.uri.replace('mongodb://', '') }}</small></span>
+        </p>
+
+        <details class="ajustes">
+            <summary>Cambiar conexión</summary>
+            <form method="post" action="{{ url_for('cambiar_conexion') }}">
+                <input type="hidden" name="volver" value="{{ request.path }}">
+                <label>Host MySQL <input name="host" value="{{ datos.host }}"></label>
+                <label>Puerto <input name="puerto" value="{{ datos.puerto }}" inputmode="numeric"></label>
+                <label>Usuario <input name="usuario" value="{{ datos.usuario }}"></label>
+                <label>Contraseña <input name="password" type="password" value="{{ datos.password }}"></label>
+                <label>URI MongoDB <input name="uri" value="{{ datos.uri }}"></label>
+                <button type="submit" class="boton boton-claro">Conectar</button>
+            </form>
+        </details>
+    </div>
+</aside>
+
+<main class="contenido">
+    {% if not mysql_ok %}
+    <div class="aviso aviso-error">
+        No hay conexión con MySQL en {{ datos.host }}:{{ datos.puerto }}. Ejecuta <code>ejecutar.bat</code>
+        o corrige los datos en "Cambiar conexión".
+    </div>
+    {% endif %}
+    {% if not mongo_ok %}
+    <div class="aviso aviso-error">No hay conexión con MongoDB en {{ datos.uri }}.</div>
+    {% endif %}
+
+    {% block contenido %}{% endblock %}
+</main>
+
+<script>
+    // Mientras el servidor trabaja, el boton se desactiva para no enviar el formulario dos veces
+    document.querySelectorAll('form[data-espera]').forEach(function (formulario) {
+        formulario.addEventListener('submit', function () {
+            var boton = formulario.querySelector('button[type=submit]');
+            boton.disabled = true;
+            boton.textContent = formulario.dataset.espera;
+        });
+    });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

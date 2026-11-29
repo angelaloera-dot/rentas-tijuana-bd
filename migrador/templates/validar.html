@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+
+{% macro estado(valor) %}
+<td class="estado {{ 'ok' if valor == 'OK' else 'error' }}">{{ valor }}</td>
+{% endmacro %}
+
+{% block contenido %}
+<header class="encabezado">
+    <h1>Validar la base de datos en MongoDB</h1>
+    <p>Se compara lo que quedó en MongoDB contra MySQL con cuatro revisiones. Si todas salen bien, el semáforo
+        queda en verde; si alguna falla, queda en rojo y abajo se ve en qué tabla.</p>
+</header>
+
+{% if mensaje %}<div class="aviso aviso-error">{{ mensaje }}</div>{% endif %}
+
+{% if resultados %}
+<section class="semaforo {{ 'verde' if resultados.errores == 0 else 'rojo' }}">
+    <p class="semaforo-color">{{ 'Verde' if resultados.errores == 0 else 'Rojo' }}</p>
+    <p class="semaforo-texto">
+        {% if resultados.errores == 0 %}
+        {{ resultados.tablas }} colecciones sin diferencias.<br>{{ origen }} (MySQL) y {{ destino }} (MongoDB) coinciden.
+        {% else %}
+        {{ resultados.errores }} {{ 'revisión' if resultados.errores == 1 else 'revisiones' }} con error
+        en {{ resultados.tablas }} colecciones.
+        {% endif %}
+    </p>
+</section>
+{% endif %}
+
+<form class="formato" method="post" data-espera="Validando...">
+    <div class="casillas">
+        <label class="casilla">
+            <span class="etiqueta"><b>1</b> Origen (MySQL)</span>
+            <select name="origen">
+                {% for base in bases_mysql %}
+                <option value="{{ base }}" {{ 'selected' if base == origen }}>{{ base }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="casilla">
+            <span class="etiqueta"><b>2</b> Destino (MongoDB)</span>
+            <select name="destino">
+                {% for base in bases_mongo %}
+                <option value="{{ base }}" {{ 'selected' if base == destino }}>{{ base }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="casilla">
+            <span class="etiqueta"><b>3</b> Registros al azar por tabla</span>
+            <input name="muestra" type="number" min="1" max="50" value="{{ muestra }}">
+        </label>
+    </div>
+    <button type="submit" class="boton" {{ 'disabled' if not bases_mongo or not bases_mysql }}>Validar</button>
+    {% if mongo_ok and not bases_mongo %}
+    <span class="ayuda">Todavía no hay bases de datos en MongoDB. <a href="{{ url_for('migrar') }}">Migra una primero</a>.</span>
+    {% endif %}
+</form>
+
+{% if resultados %}
+<section class="bloque">
+    <h2>Conteos: documentos en MongoDB contra registros en MySQL</h2>
+    <table class="tabla">
+        <thead><tr><th>Colección</th><th class="der">Registros MySQL</th><th class="der">Documentos MongoDB</th><th>Estado</th></tr></thead>
+        <tbody>
+        {% for fila in resultados.conteos %}
+        <tr><td>{{ fila.tabla }}</td><td class="der numero">{{ '{:,}'.format(fila.registros_mysql) }}</td>
+            <td class="der numero">{{ '{:,}'.format(fila.documentos_mongo) }}</td>{{ estado(fila.estado) }}</tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="bloque">
+    <h2>Registros: {{ muestra }} al azar por tabla, comparados campo por campo</h2>
+    <table class="tabla">
+        <thead><tr><th>Colección</th><th class="der">Revisados</th><th class="der">Diferencias</th><th>Detalle</th><th>Estado</th></tr></thead>
+        <tbody>
+        {% for fila in resultados.registros %}
+        <tr><td>{{ fila.tabla }}</td><td class="der numero">{{ fila.revisados }}</td>
+            <td class="der numero">{{ fila.diferencias }}</td><td class="detalle">{{ fila.detalle }}</td>{{ estado(fila.estado) }}</tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="bloque">
+    <h2>Referencias: cada llave foránea existe en su colección relacionada</h2>
+    <table class="tabla">
+        <thead><tr><th>Colección</th><th>Campo</th><th>Apunta a</th><th class="der">Valores revisados</th><th class="der">Sin referencia</th><th>Estado</th></tr></thead>
+        <tbody>
+        {% for fila in resultados.referencias %}
+        <tr><td>{{ fila.tabla }}</td><td>{{ fila.campo }}</td><td>{{ fila.referencia }}</td>
+            <td class="der numero">{{ '{:,}'.format(fila.valores_revisados) }}</td>
+            <td class="der numero">{{ fila.sin_referencia }}</td>{{ estado(fila.estado) }}</tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="bloque">
+    <h2>Nulos: los campos NULL de MySQL no existen en el documento</h2>
+    <table class="tabla">
+        <thead><tr><th>Colección</th><th>Campo</th><th class="der">NULL en MySQL</th><th class="der">Documentos sin el campo</th><th>Estado</th></tr></thead>
+        <tbody>
+        {% for fila in resultados.nulos %}
+        <tr><td>{{ fila.tabla }}</td><td>{{ fila.campo }}</td><td class="der numero">{{ '{:,}'.format(fila.nulos_mysql) }}</td>
+            <td class="der numero">{{ '{:,}'.format(fila.documentos_sin_campo) }}</td>{{ estado(fila.estado) }}</tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endif %}
+{% endblock %}

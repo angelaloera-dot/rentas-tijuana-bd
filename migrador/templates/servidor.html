@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block contenido %}
+<header class="encabezado">
+    <h1>Bases de datos del servidor</h1>
+    <p>Estas son las bases de datos de usuario que hay en MySQL. Elige una para ver sus tablas y migrarla.
+        Las bases internas (<code>mysql</code>, <code>sys</code>, <code>information_schema</code> y
+        <code>performance_schema</code>) no se muestran.</p>
+</header>
+
+{% if mysql_ok %}
+<div class="dos-columnas">
+    <section class="bloque">
+        <h2>{{ bases|length }} {{ 'base de datos' if bases|length == 1 else 'bases de datos' }}</h2>
+        {% if bases %}
+        <ul class="lista-bases">
+            {% for base in bases %}
+            <li>
+                <a href="{{ url_for('servidor', base=base.base_datos) }}"
+                   class="{{ 'elegida' if base.base_datos == elegida }}">
+                    <span>{{ base.base_datos }}</span>
+                    <span class="numero">{{ base.tablas }} tablas</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="vacio">El servidor no tiene bases de datos de usuario.
+            <a href="{{ url_for('crear') }}">Crea una desde un archivo .sql</a>.</p>
+        {% endif %}
+    </section>
+
+    {% if elegida %}
+    <section class="bloque">
+        <div class="titulo-base">
+            <h2 class="nombre-base">{{ elegida }}</h2>
+            <p class="numero">{{ tablas|length }} tablas · {{ '{:,}'.format(total) }} registros</p>
+        </div>
+        <table class="tabla">
+            <thead><tr><th>Tabla</th><th class="der">Registros</th></tr></thead>
+            <tbody>
+            {% for tabla in tablas %}
+            <tr><td>{{ tabla.tabla }}</td><td class="der numero">{{ '{:,}'.format(tabla.registros) }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <a class="boton" href="{{ url_for('migrar', base=elegida) }}">Migrar {{ elegida }} a MongoDB</a>
+    </section>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
