@@ -1,0 +1,7 @@
+# Python, MySQL y librerias portables (se descargan con ejecutar.bat)
+portable/
+
+# Archivos de Python y del editor
+__pycache__/
+.idea/
+.vscode/
